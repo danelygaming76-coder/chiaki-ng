@@ -22,13 +22,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install SDK packages (versions used by android/app/build.gradle)
+      - name: Install Android SDK packages (best effort)
+        # The runner already ships the Android SDK in $ANDROID_HOME. Gradle downloads
+        # anything still missing by itself, so failures in this step are not fatal.
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "cmake;3.22.1" "ndk;28.2.13676358"
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "cmake;3.22.1" "ndk;28.2.13676358" || true
 
       - name: Build debug APK
         working-directory: android
