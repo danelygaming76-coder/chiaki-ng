@@ -22,6 +22,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Install protobuf compiler (needed by the native build)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y protobuf-compiler python3-protobuf
+
       - name: Install Android SDK packages (best effort)
         # The runner already ships the Android SDK in $ANDROID_HOME. Gradle downloads
         # anything still missing by itself, so failures in this step are not fatal.
