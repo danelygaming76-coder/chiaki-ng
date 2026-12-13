@@ -4,24 +4,12 @@ package com.metallic.chiaki.main
 
 import android.app.ActivityOptions
 import android.content.Intent
-import android.content.pm.ActivityInfo
-import android.media.MediaPlayer
-import android.graphics.Color
-import android.graphics.SurfaceTexture
-import android.net.Uri
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
-import android.view.Surface
-import android.view.TextureView
-import android.view.ViewGroup
-import android.widget.FrameLayout
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -186,76 +174,6 @@ class MainActivity : AppCompatActivity()
 		}
 	}
 
-	// Plays res/raw/intro.mp4 full screen in landscape (with sound), stretched to fill
-	// the whole screen, then calls onDone. Tap, error, or end of video all count as done.
-	private fun playIntro(onDone: () -> Unit)
-	{
-		val root = findViewById<ViewGroup>(android.R.id.content)
-		val previousOrientation = requestedOrientation
-		requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-		WindowCompat.setDecorFitsSystemWindows(window, false)
-		WindowInsetsControllerCompat(window, root).apply {
-			hide(WindowInsetsCompat.Type.systemBars())
-			systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-		}
-
-		// TextureView stretches the video to the full size of this view (no black bars)
-		val container = FrameLayout(this).apply {
-			setBackgroundColor(Color.BLACK)
-			layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-		}
-		val texture = TextureView(this).apply {
-			layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-		}
-		container.addView(texture)
-
-		var player: MediaPlayer? = null
-		var finished = false
-		val finishIntro = {
-			if(!finished)
-			{
-				finished = true
-				player?.release()
-				player = null
-				root.removeView(container)
-				WindowCompat.setDecorFitsSystemWindows(window, true)
-				WindowInsetsControllerCompat(window, root).show(WindowInsetsCompat.Type.systemBars())
-				requestedOrientation = previousOrientation
-				onDone()
-			}
-		}
-		container.setOnClickListener { finishIntro() }
-		texture.setOnClickListener { finishIntro() }
-
-		texture.surfaceTextureListener = object : TextureView.SurfaceTextureListener
-		{
-			override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int)
-			{
-				val mp = MediaPlayer()
-				player = mp
-				try
-				{
-					mp.setDataSource(this@MainActivity, Uri.parse("android.resource://$packageName/${R.raw.intro}"))
-					mp.setSurface(Surface(surface))
-					mp.setOnPreparedListener { it.start() }
-					mp.setOnCompletionListener { finishIntro() }
-					mp.setOnErrorListener { _, _, _ -> finishIntro(); true }
-					mp.prepareAsync()
-				}
-				catch(e: Exception)
-				{
-					finishIntro()
-				}
-			}
-
-			override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {}
-			override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean = true
-			override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
-		}
-
-		root.addView(container)
-	}
-
 	private fun hostTriggered(host: DisplayHost)
 	{
 		val registeredHost = host.registeredHost
@@ -266,11 +184,12 @@ class MainActivity : AppCompatActivity()
 				val launchStream = {
 					Intent(this, StreamActivity::class.java).let {
 						it.putExtra(StreamActivity.EXTRA_CONNECT_INFO, connectInfo)
+						// PS5: the intro video plays over the game while remote play connects behind it
+						it.putExtra(StreamActivity.EXTRA_PLAY_INTRO, host.isPS5)
 						startActivity(it)
 					}
 				}
-				// PS5 plays the intro video first, then starts remote play
-				if(host.isPS5) playIntro(launchStream) else launchStream()
+				launchStream()
 			}
 
 			if(host is DiscoveredDisplayHost && host.discoveredHost.state == DiscoveryHost.State.STANDBY)
