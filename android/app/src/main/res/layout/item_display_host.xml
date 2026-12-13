@@ -14,6 +14,14 @@
     android:elevation="8dp"
     android:foreground="?android:attr/selectableItemBackground">
 
+    <ImageView
+        android:id="@+id/ps5PictureImageView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:visibility="gone"
+        android:contentDescription="@null" />
+
     <FrameLayout
         android:id="@+id/discoveredIndicatorLayout"
         android:layout_width="wrap_content"
@@ -36,13 +44,6 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:padding="8dp">
-        <ImageView
-            android:id="@+id/ps5PictureImageView"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:scaleType="fitCenter"
-            android:visibility="gone"
-            android:contentDescription="@null" />
 
         <androidx.appcompat.widget.AppCompatImageButton
             android:id="@+id/menuButton"
