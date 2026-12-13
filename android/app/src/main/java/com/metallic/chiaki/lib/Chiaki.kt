@@ -93,6 +93,7 @@ private class ChiakiNative
 		@JvmStatic external fun sessionSetSurface(ptr: Long, surface: Surface?)
 		@JvmStatic external fun sessionSetControllerState(ptr: Long, controllerState: ControllerState)
 		@JvmStatic external fun sessionSetLoginPin(ptr: Long, pin: String)
+		@JvmStatic external fun audioOutputSetMuted(muted: Boolean)
 		@JvmStatic external fun discoveryServiceCreate(result: CreateResult, options: DiscoveryServiceOptions, javaService: DiscoveryService)
 		@JvmStatic external fun discoveryServiceFree(ptr: Long)
 		@JvmStatic external fun discoveryServiceWakeup(ptr: Long, host: String, userCredential: Long, ps5: Boolean)
@@ -100,6 +101,12 @@ private class ChiakiNative
 		@JvmStatic external fun registStop(ptr: Long)
 		@JvmStatic external fun registFree(ptr: Long)
 	}
+}
+
+// Silences (true) or unmutes (false) the game sound. Used while the intro video plays.
+fun setStreamAudioMuted(muted: Boolean)
+{
+	ChiakiNative.audioOutputSetMuted(muted)
 }
 
 class ErrorCode(val value: Int)
