@@ -18,21 +18,14 @@ import com.metallic.chiaki.lib.ControllerState
 import kotlin.math.sqrt
 
 /**
- * On-screen controls drawn from one picture (res/drawable/controls.png).
+ * On-screen controls drawn from two pictures:
+ *  - on foot: res/drawable/controls.png
+ *  - vehicle: res/drawable/controls_vehicle.png
  *
- * Every button is a circle at a fixed place in that picture. Touches are mapped to:
- *  - camera icon     -> R3 (change camera view)
- *  - crosshair       -> L2 (aim)
- *  - purple pad      -> left stick (move)
- *  - pause           -> Options
- *  - ammo            -> Square (reload)
- *  - small jump icon -> Cross (jump)
- *  - big bullet      -> R2 (fire)
- *  - sprint icon     -> L3
- *  - standing shooter-> R1
- *  - crouch shooter  -> Circle
- *  - chat and eye    -> no PS5 button, shown but do nothing
- * Touching the empty part of the screen (right of the left edge) drags the right stick (camera look).
+ * The switch button (hand icon on foot, car-with-arrows icon in the vehicle) changes between the
+ * two layouts and sends Triangle (enter / exit vehicle in the game) while it is held.
+ * Other touches: buttons, left stick (move / steer), L2/R2, and the right stick
+ * (drag on the empty part of the screen to look around).
  */
 class PictureControlsView @JvmOverloads constructor(
 	context: Context,
@@ -53,23 +46,59 @@ class PictureControlsView @JvmOverloads constructor(
 
 	private enum class Role { BUTTON, L2, R2, MOVE }
 
-	// Circle centre and radius, in the picture's own pixel space (the picture is 1672 x 941).
-	private class Spot(val cx: Float, val cy: Float, val r: Float, val role: Role, val mask: UInt = 0U)
-
-	private val spots = listOf(
-		Spot(74f, 243f, 53f, Role.BUTTON, ControllerState.BUTTON_R3),
-		Spot(250f, 413f, 59f, Role.L2),
-		Spot(176f, 692f, 130f, Role.MOVE),
-		Spot(1614f, 104f, 44f, Role.BUTTON, ControllerState.BUTTON_OPTIONS),
-		Spot(1614f, 216f, 45f, Role.BUTTON, ControllerState.BUTTON_BOX),
-		Spot(1614f, 331f, 46f, Role.BUTTON),
-		Spot(1614f, 442f, 44f, Role.BUTTON),
-		Spot(1356f, 556f, 48f, Role.BUTTON, ControllerState.BUTTON_CROSS),
-		Spot(1560f, 600f, 82f, Role.R2),
-		Spot(1292f, 683f, 62f, Role.BUTTON, ControllerState.BUTTON_L3),
-		Spot(1566f, 810f, 78f, Role.BUTTON, ControllerState.BUTTON_R1),
-		Spot(1358f, 812f, 68f, Role.BUTTON, ControllerState.BUTTON_MOON)
+	// Circle centre and radius, in the picture's own pixel space (both pictures are 1672 x 941).
+	private class Spot(
+		val cx: Float,
+		val cy: Float,
+		val r: Float,
+		val role: Role,
+		val mask: UInt = 0U,
+		val toggle: Boolean = false,
+		val hw: Float = r,
+		val hh: Float = r
 	)
+
+	private val onFootSpots = listOf(
+		Spot(1589.9f, 79.7f, 46.0f, Role.BUTTON, ControllerState.BUTTON_OPTIONS),  // PAUSE
+		Spot(1339.8f, 438.1f, 57.2f, Role.L2),  // AIM
+		Spot(1190.6f, 546.4f, 47.3f, Role.BUTTON, ControllerState.BUTTON_R1),  // GUN
+		Spot(1525.2f, 563.9f, 84.6f, Role.R2),  // FIRE
+		Spot(1293.8f, 674.6f, 47.3f, Role.BUTTON, ControllerState.BUTTON_PYRAMID, toggle = true),  // HAND/SWITCH
+		Spot(1446.8f, 714.5f, 51.0f, Role.BUTTON, ControllerState.BUTTON_BOX),  // FIST
+		Spot(1322.4f, 820.3f, 51.0f, Role.BUTTON, ControllerState.BUTTON_L3),  // SPRINT
+		Spot(1578.7f, 847.6f, 57.2f, Role.BUTTON, ControllerState.BUTTON_CROSS),  // JUMP
+		Spot(435.4f, 656.0f, 49.8f, Role.BUTTON, ControllerState.BUTTON_MOON),  // CROUCH
+		Spot(439.1f, 789.1f, 57.2f, Role.BUTTON, ControllerState.BUTTON_L1),  // L1
+		Spot(1023.9f, 875.0f, 36.1f, Role.BUTTON, ControllerState.BUTTON_R3),  // R3
+		Spot(1591.1f, 199.2f, 43.5f, Role.BUTTON),  // phone-none
+		Spot(1591.1f, 316.2f, 43.5f, Role.BUTTON),  // menu-none
+		Spot(767.6f, 875.0f, 46.0f, Role.BUTTON),  // walk-none
+		Spot(900.7f, 875.0f, 39.8f, Role.BUTTON),  // hand2-none
+		Spot(221.4f, 529.0f, 38.6f, Role.BUTTON),  // down-none
+		Spot(217.7f, 756.8f, 136.8f, Role.MOVE, hw = 136.8f, hh = 136.9f),  // PAD
+	)
+
+	private val vehicleSpots = listOf(
+		Spot(1413.2f, 88.4f, 46.0f, Role.BUTTON, ControllerState.BUTTON_R3),  // CAMERA
+		Spot(1566.3f, 88.4f, 48.5f, Role.BUTTON, ControllerState.BUTTON_OPTIONS),  // PAUSE
+		Spot(1566.3f, 263.9f, 51.0f, Role.BUTTON),  // tow-none
+		Spot(1566.3f, 397.1f, 51.0f, Role.BUTTON),  // lights-none
+		Spot(1566.3f, 525.3f, 51.0f, Role.BUTTON, ControllerState.BUTTON_PYRAMID, toggle = true),  // EXIT/SWITCH
+		Spot(68.4f, 603.7f, 52.2f, Role.BUTTON, ControllerState.BUTTON_L3),  // HORN
+		Spot(253.8f, 603.7f, 48.5f, Role.BUTTON),  // indicator-none
+		Spot(108.2f, 787.9f, 82.1f, Role.BUTTON, ControllerState.BUTTON_DPAD_LEFT),  // STEER-L
+		Spot(338.4f, 787.9f, 82.1f, Role.BUTTON, ControllerState.BUTTON_DPAD_RIGHT),  // STEER-R
+		Spot(762.6f, 871.3f, 49.8f, Role.BUTTON),  // car-none
+		Spot(911.9f, 871.3f, 42.3f, Role.BUTTON),  // gear-none
+		Spot(1175.6f, 669.7f, 48.5f, Role.BUTTON, ControllerState.BUTTON_L1),  // L1
+		Spot(1327.4f, 669.7f, 48.5f, Role.BUTTON, ControllerState.BUTTON_R1),  // R1
+		Spot(1074.9f, 825.2f, 62.2f, Role.BUTTON, ControllerState.BUTTON_BOX),  // SIREN
+		Spot(1321.2f, 822.8f, 74.6f, Role.L2, hw = 93.3f, hh = 77.2f),  // BRAKE
+		Spot(1560.0f, 785.4f, 99.5f, Role.R2, hw = 99.5f, hh = 130.7f),  // GAS
+	)
+
+	private var inVehicle = false
+	private val spots: List<Spot> get() = if(inVehicle) vehicleSpots else onFootSpots
 
 	// A touch that started on a button/pad (spot set) or in the look area (spot null, origin set).
 	private class Held(val spot: Spot?, val originX: Float, val originY: Float)
@@ -78,11 +107,13 @@ class PictureControlsView @JvmOverloads constructor(
 	private val pressed = HashSet<Spot>()
 	private var lastResult: Result? = null
 
-	private val picture: Bitmap = BitmapFactory.decodeResource(
-		resources,
-		R.drawable.controls,
-		BitmapFactory.Options().apply { inScaled = false }
-	)
+	private fun decode(id: Int): Bitmap =
+		BitmapFactory.decodeResource(resources, id, BitmapFactory.Options().apply { inScaled = false })
+
+	private val onFootPicture: Bitmap = decode(R.drawable.controls)
+	private val vehiclePicture: Bitmap = decode(R.drawable.controls_vehicle)
+	private val picture: Bitmap get() = if(inVehicle) vehiclePicture else onFootPicture
+
 	private val srcRect = Rect()
 	private val dstRect = RectF()
 	private val pressedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(90, 255, 255, 255) }
@@ -95,24 +126,32 @@ class PictureControlsView @JvmOverloads constructor(
 	override fun onDraw(canvas: Canvas)
 	{
 		super.onDraw(canvas)
-		val sx = picture.width / REF_W
-		val sy = picture.height / REF_H
+		val bmp = picture
+		val sx = bmp.width / REF_W
+		val sy = bmp.height / REF_H
 		for(spot in spots)
 		{
 			val cx = spot.cx / REF_W * width
 			val cy = spot.cy / REF_H * height
-			val r = spot.r / REF_H * height * DRAW_SCALE
-			val rPic = spot.r * DRAW_SCALE
+			val hw = spot.hw * DRAW_SCALE
+			val hh = spot.hh * DRAW_SCALE
+			val dw = hw / REF_H * height
+			val dh = hh / REF_H * height
 			srcRect.set(
-				((spot.cx - rPic) * sx).toInt(),
-				((spot.cy - rPic) * sy).toInt(),
-				((spot.cx + rPic) * sx).toInt(),
-				((spot.cy + rPic) * sy).toInt()
+				((spot.cx - hw) * sx).toInt(),
+				((spot.cy - hh) * sy).toInt(),
+				((spot.cx + hw) * sx).toInt(),
+				((spot.cy + hh) * sy).toInt()
 			)
-			dstRect.set(cx - r, cy - r, cx + r, cy + r)
-			canvas.drawBitmap(picture, srcRect, dstRect, null)
-			if(spot in pressed)
-				canvas.drawCircle(cx, cy, r * 0.92f, pressedPaint)
+			dstRect.set(cx - dw, cy - dh, cx + dw, cy + dh)
+			canvas.drawBitmap(bmp, srcRect, dstRect, null)
+		}
+		for(spot in pressed)
+		{
+			val cx = spot.cx / REF_W * width
+			val cy = spot.cy / REF_H * height
+			val r = spot.r / REF_H * height * DRAW_SCALE
+			canvas.drawCircle(cx, cy, r * 0.92f, pressedPaint)
 		}
 	}
 
@@ -130,7 +169,14 @@ class PictureControlsView @JvmOverloads constructor(
 				val y = event.getY(index)
 				val spot = hitTest(x, y)
 				if(spot != null)
+				{
+					if(spot.toggle)
+					{
+						inVehicle = !inVehicle
+						invalidate()
+					}
 					pointers[id] = Held(spot, x, y)
+				}
 				else if(x > width * LOOK_START_X)
 					pointers[id] = Held(null, x, y)
 			}
