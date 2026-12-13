@@ -636,4 +636,10 @@ Item {
         id: controllerMappingDialogComponent
         ControllerMappingDialog { }
     }
+
+    Splash {
+        anchors.fill: parent
+        z: 1000
+        onFinished: visible = false
+    }
 }
