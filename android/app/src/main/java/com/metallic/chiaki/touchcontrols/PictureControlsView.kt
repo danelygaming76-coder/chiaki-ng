@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.MotionEvent
@@ -82,7 +83,7 @@ class PictureControlsView @JvmOverloads constructor(
 		R.drawable.controls,
 		BitmapFactory.Options().apply { inScaled = false }
 	)
-	private val srcRect = RectF()
+	private val srcRect = Rect()
 	private val dstRect = RectF()
 	private val pressedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(90, 255, 255, 255) }
 
@@ -102,7 +103,12 @@ class PictureControlsView @JvmOverloads constructor(
 			val cy = spot.cy / REF_H * height
 			val r = spot.r / REF_H * height * DRAW_SCALE
 			val rPic = spot.r * DRAW_SCALE
-			srcRect.set((spot.cx - rPic) * sx, (spot.cy - rPic) * sy, (spot.cx + rPic) * sx, (spot.cy + rPic) * sy)
+			srcRect.set(
+				((spot.cx - rPic) * sx).toInt(),
+				((spot.cy - rPic) * sy).toInt(),
+				((spot.cx + rPic) * sx).toInt(),
+				((spot.cy + rPic) * sy).toInt()
+			)
 			dstRect.set(cx - r, cy - r, cx + r, cy + r)
 			canvas.drawBitmap(picture, srcRect, dstRect, null)
 			if(spot in pressed)
