@@ -56,6 +56,25 @@ class DefaultTouchControlsFragment : TouchControlsFragment()
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?)
 	{
 		super.onViewCreated(view, savedInstanceState)
+
+		// Picture-based on-screen controls: hide the default buttons and show the picture layout instead.
+		val root: ViewGroup = binding.root
+		for(i in 0 until root.childCount)
+			root.getChildAt(i).visibility = View.GONE
+		val picture = PictureControlsView(requireContext())
+		picture.onChanged = { result ->
+			ownControllerState = ownControllerState.copy().apply {
+				buttons = result.buttons
+				l2State = if(result.l2) 255U else 0U
+				r2State = if(result.r2) 255U else 0U
+				leftX = result.leftX
+				leftY = result.leftY
+				rightX = result.rightX
+				rightY = result.rightY
+			}
+		}
+		root.addView(picture, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
 		binding.dpadView.stateChangeCallback = this::dpadStateChanged
 		binding.crossButtonView.buttonPressedCallback = buttonStateChanged(ControllerState.BUTTON_CROSS)
 		binding.moonButtonView.buttonPressedCallback = buttonStateChanged(ControllerState.BUTTON_MOON)
