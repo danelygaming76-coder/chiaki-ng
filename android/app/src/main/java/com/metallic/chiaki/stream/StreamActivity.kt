@@ -5,11 +5,16 @@ package com.metallic.chiaki.stream
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.app.AlertDialog
+import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.SurfaceTexture
+import android.media.MediaPlayer
+import android.net.Uri
 import android.content.pm.ActivityInfo
 import android.os.*
 import android.view.*
 import android.widget.EditText
+import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
@@ -28,6 +33,7 @@ import com.metallic.chiaki.common.ext.viewModelFactory
 import com.metallic.chiaki.databinding.ActivityStreamBinding
 import com.metallic.chiaki.lib.ConnectInfo
 import com.metallic.chiaki.lib.ConnectVideoProfile
+import com.metallic.chiaki.lib.setStreamAudioMuted
 import com.metallic.chiaki.session.*
 import com.metallic.chiaki.touchcontrols.DefaultTouchControlsFragment
 import com.metallic.chiaki.touchcontrols.TouchControlsFragment
@@ -47,6 +53,7 @@ class StreamActivity : AppCompatActivity()
 	companion object
 	{
 		const val EXTRA_CONNECT_INFO = "connect_info"
+		const val EXTRA_PLAY_INTRO = "play_intro"
 		private const val HIDE_UI_TIMEOUT_MS = 2000L
 	}
 
@@ -55,6 +62,13 @@ class StreamActivity : AppCompatActivity()
 	private lateinit var insetsController: WindowInsetsControllerCompat
 
 	private val uiVisibilityHandler = Handler(Looper.getMainLooper())
+
+	// Intro video (PS5): plays over the game while the stream connects behind it
+	private var introView: FrameLayout? = null
+	private var introPlayer: MediaPlayer? = null
+	private var introMuted = false
+	private var introWaitingForStream = false
+	private var streamConnected = false
 
 	override fun onCreate(savedInstanceState: Bundle?)
 	{
@@ -122,6 +136,8 @@ class StreamActivity : AppCompatActivity()
 		//viewModel.session.attachToTextureView(textureView)
 		viewModel.session.attachToSurfaceView(binding.surfaceView)
 		viewModel.session.state.observe(this, Observer { this.stateChanged(it) })
+		if(intent.getBooleanExtra(EXTRA_PLAY_INTRO, false))
+			startIntro()
 		adjustStreamViewAspect()
 
 		if(Preferences(this).rumbleEnabled)
@@ -168,6 +184,7 @@ class StreamActivity : AppCompatActivity()
 	override fun onPause()
 	{
 		super.onPause()
+		finishIntro()
 		viewModel.session.pause()
 	}
 
@@ -176,6 +193,90 @@ class StreamActivity : AppCompatActivity()
 		super.onDestroy()
 		controlsJobs.forEach { it.cancel() }
 		controlsJobs.clear()
+		introPlayer?.release()
+		introPlayer = null
+		if(introMuted)
+		{
+			introMuted = false
+			setStreamAudioMuted(false)
+		}
+	}
+
+	// Plays res/raw/intro.mp4 full screen over the game (stretched to fill the screen, with sound).
+	// The stream connects behind it and the game sound stays off until the intro ends.
+	// Tapping the screen skips the intro.
+	private fun startIntro()
+	{
+		setStreamAudioMuted(true)
+		introMuted = true
+
+		val container = FrameLayout(this).apply {
+			setBackgroundColor(Color.BLACK)
+			layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+			setOnClickListener { finishIntro() }
+		}
+		// TextureView stretches the video to the full size of the screen (no black bars)
+		val texture = TextureView(this).apply {
+			layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+			setOnClickListener { finishIntro() }
+		}
+		container.addView(texture)
+
+		texture.surfaceTextureListener = object : TextureView.SurfaceTextureListener
+		{
+			override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int)
+			{
+				val mp = MediaPlayer()
+				introPlayer = mp
+				try
+				{
+					mp.setDataSource(this@StreamActivity, Uri.parse("android.resource://$packageName/${R.raw.intro}"))
+					mp.setSurface(Surface(surface))
+					mp.setOnPreparedListener { it.start() }
+					mp.setOnCompletionListener { onIntroVideoEnded() }
+					mp.setOnErrorListener { _, _, _ -> onIntroVideoEnded(); true }
+					mp.prepareAsync()
+				}
+				catch(e: Exception)
+				{
+					onIntroVideoEnded()
+				}
+			}
+
+			override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {}
+			override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean = true
+			override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
+		}
+
+		introView = container
+		binding.root.addView(container)
+	}
+
+	// Called when the intro video has ended (or could not be played)
+	private fun onIntroVideoEnded()
+	{
+		if(introView == null)
+			return
+		if(streamConnected)
+			finishIntro()
+		else
+			introWaitingForStream = true // keep the last frame until the game is ready
+	}
+
+	// Removes the intro and turns the game sound back on
+	private fun finishIntro()
+	{
+		val container = introView ?: return
+		introView = null
+		introWaitingForStream = false
+		try { introPlayer?.release() } catch(e: Exception) {}
+		introPlayer = null
+		binding.root.removeView(container)
+		if(introMuted)
+		{
+			introMuted = false
+			setStreamAudioMuted(false)
+		}
 	}
 
 	private fun reconnect()
@@ -239,6 +340,17 @@ class StreamActivity : AppCompatActivity()
 	private fun stateChanged(state: StreamState)
 	{
 		binding.progressBar.visibility = if(state == StreamStateConnecting) View.VISIBLE else View.GONE
+
+		if(state == StreamStateConnected)
+		{
+			streamConnected = true
+			// The intro already ended and was waiting for the game: show the game now
+			if(introWaitingForStream)
+				finishIntro()
+		}
+		// Errors, quit and PIN requests must be visible, so the intro never covers them
+		if(state is StreamStateQuit || state is StreamStateCreateError || state is StreamStateLoginPinRequest)
+			finishIntro()
 
 		when(state)
 		{
