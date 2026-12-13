@@ -21,6 +21,8 @@
 #include "log.h"
 #include "chiaki-jni.h"
 
+void android_chiaki_audio_output_set_muted(int muted);
+
 static char *strdup_jni(const char *str)
 {
 	if(!str)
@@ -402,6 +404,11 @@ JNIEXPORT jint JNICALL JNI_FCN(sessionJoin)(JNIEnv *env, jobject obj, jlong ptr)
 	AndroidChiakiSession *session = (AndroidChiakiSession *)ptr;
 	CHIAKI_LOGI(session->log, "Join JNI Session");
 	return chiaki_session_join(&session->session);
+}
+
+JNIEXPORT void JNICALL JNI_FCN(audioOutputSetMuted)(JNIEnv *env, jobject obj, jboolean muted)
+{
+	android_chiaki_audio_output_set_muted(muted ? 1 : 0);
 }
 
 JNIEXPORT void JNICALL JNI_FCN(sessionSetSurface)(JNIEnv *env, jobject obj, jlong ptr, jobject surface)
