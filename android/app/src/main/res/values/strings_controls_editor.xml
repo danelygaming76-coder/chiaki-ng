@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preferences_controls_editor_title">Customize on-screen controls</string>
+    <string name="preferences_controls_editor_summary">Move, resize and fade each button</string>
+
+    <string name="controls_editor_layout_on_foot">On foot</string>
+    <string name="controls_editor_layout_vehicle">Vehicle</string>
+    <string name="controls_editor_tap_a_button">Tap a button, then drag it or use the arrows</string>
+    <string name="controls_editor_selected">Selected: %s</string>
+    <string name="controls_editor_size">Size</string>
+    <string name="controls_editor_opacity">Opacity</string>
+    <string name="controls_editor_reset_button">Reset button</string>
+    <string name="controls_editor_reset_all">Reset all</string>
+    <string name="controls_editor_reset_all_confirm">Put every button back to its original place, size and opacity in both pictures?</string>
+    <string name="controls_editor_done">Done</string>
+</resources>
