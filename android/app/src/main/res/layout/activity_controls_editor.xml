@@ -109,6 +109,36 @@
             android:text="▶" />
     </LinearLayout>
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="4dp">
+
+        <Button
+            android:id="@+id/changePictureButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/controls_editor_change_picture" />
+
+        <Button
+            android:id="@+id/resetPictureButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/controls_editor_reset_picture" />
+
+        <Button
+            android:id="@+id/controlsColorButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <Button
+            android:id="@+id/hideButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
+
     <com.metallic.chiaki.touchcontrols.PictureControlsView
         android:id="@+id/controlsView"
         android:layout_width="match_parent"
