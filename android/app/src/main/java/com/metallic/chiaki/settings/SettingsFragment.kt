@@ -17,6 +17,7 @@ import com.metallic.chiaki.common.exportAndShareAllSettings
 import com.metallic.chiaki.common.ext.viewModelFactory
 import com.metallic.chiaki.common.getDatabase
 import com.metallic.chiaki.common.importSettingsFromUri
+import com.metallic.chiaki.touchcontrols.ControlsEditorActivity
 
 class DataStore(val preferences: Preferences): PreferenceDataStore()
 {
@@ -80,6 +81,16 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 	companion object
 	{
 		private const val PICK_SETTINGS_JSON_REQUEST = 1
+	}
+
+	override fun onPreferenceTreeClick(preference: Preference): Boolean
+	{
+		if(preference.key == "controls_editor")
+		{
+			startActivity(Intent(requireContext(), ControlsEditorActivity::class.java))
+			return true
+		}
+		return super.onPreferenceTreeClick(preference)
 	}
 
 	override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?)
