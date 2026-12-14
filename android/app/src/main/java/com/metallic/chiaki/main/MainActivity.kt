@@ -42,23 +42,36 @@ class MainActivity : AppCompatActivity()
 		binding = ActivityMainBinding.inflate(layoutInflater)
 		setContentView(binding.root)
 
-		// For the first 2 seconds the logo shows on black: the consoles load in the background during
-		// this time, so nothing (not even the "No consoles" message) shows before they are ready.
-		binding.rootLayout.alpha = 0f
-		binding.rootLayout.postDelayed({
-			binding.rootLayout.animate().alpha(1f).setDuration(200).start()
-		}, 2000L)
-		val splash = ImageView(this).apply {
-			setBackgroundColor(Color.BLACK)
-			setImageResource(R.drawable.splash_logo)
-			scaleType = ImageView.ScaleType.FIT_CENTER
+		// A console was connected before: go straight to its intro and the game, without the start screen
+		val autoConnect = if(savedInstanceState == null) AutoConnectStore(this).load() else null
+		if(autoConnect != null)
+		{
+			startActivity(Intent(this, StreamActivity::class.java).apply {
+				putExtra(StreamActivity.EXTRA_CONNECT_INFO, autoConnect)
+				putExtra(StreamActivity.EXTRA_PLAY_INTRO, autoConnect.ps5)
+			})
+			overridePendingTransition(0, 0)
 		}
-		addContentView(splash, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-		splash.postDelayed({
-			splash.animate().alpha(0f).setDuration(200).withEndAction {
-				(splash.parent as? ViewGroup)?.removeView(splash)
-			}.start()
-		}, 2000L)
+		else
+		{
+			// For the first 2 seconds the logo shows on black: the consoles load in the background during
+			// this time, so nothing (not even the "No consoles" message) shows before they are ready.
+			binding.rootLayout.alpha = 0f
+			binding.rootLayout.postDelayed({
+				binding.rootLayout.animate().alpha(1f).setDuration(200).start()
+			}, 2000L)
+			val splash = ImageView(this).apply {
+				setBackgroundColor(Color.BLACK)
+				setImageResource(R.drawable.splash_logo)
+				scaleType = ImageView.ScaleType.FIT_CENTER
+			}
+			addContentView(splash, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+			splash.postDelayed({
+				splash.animate().alpha(0f).setDuration(200).withEndAction {
+					(splash.parent as? ViewGroup)?.removeView(splash)
+				}.start()
+			}, 2000L)
+		}
 
 		title = ""
 		setSupportActionBar(binding.toolbar)
@@ -208,6 +221,8 @@ class MainActivity : AppCompatActivity()
 		{
 			fun connect() {
 				val connectInfo = ConnectInfo(host.isPS5, host.host, registeredHost.rpRegistKey, registeredHost.rpKey, Preferences(this).videoProfile)
+				// Remember this console, so the next app start can connect to it straight away
+				AutoConnectStore(this).save(connectInfo)
 				val launchStream = {
 					Intent(this, StreamActivity::class.java).let {
 						it.putExtra(StreamActivity.EXTRA_CONNECT_INFO, connectInfo)
