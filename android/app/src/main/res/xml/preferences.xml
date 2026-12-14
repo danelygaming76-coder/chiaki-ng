@@ -76,6 +76,12 @@
             app:title="@string/preferences_codec_title"
             app:summary="%s"
             app:icon="@drawable/ic_codec"/>
+
+        <Preference
+            app:key="controls_editor"
+            app:title="@string/preferences_controls_editor_title"
+            app:summary="@string/preferences_controls_editor_summary"
+            app:icon="@drawable/ic_gamepad"/>
     </PreferenceCategory>
 
     <PreferenceCategory
