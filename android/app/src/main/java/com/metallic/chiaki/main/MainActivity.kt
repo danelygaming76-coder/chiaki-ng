@@ -79,7 +79,13 @@ class MainActivity : AppCompatActivity()
 
 	private fun updateEmptyInfo()
 	{
-		if(viewModel.displayHosts.value?.isEmpty() ?: true)
+		// Until the hosts have loaded from the database, show nothing (otherwise "No consoles" flashes on start)
+		val hosts = viewModel.displayHosts.value
+		if(hosts == null)
+		{
+			binding.emptyInfoLayout.visibility = View.GONE
+		}
+		else if(hosts.isEmpty())
 		{
 			binding.emptyInfoLayout.visibility = View.VISIBLE
 			val discoveryActive = viewModel.discoveryActive.value ?: false
