@@ -48,7 +48,10 @@ class MainActivity : AppCompatActivity()
 		{
 			startActivity(Intent(this, StreamActivity::class.java).apply {
 				putExtra(StreamActivity.EXTRA_CONNECT_INFO, autoConnect)
-				putExtra(StreamActivity.EXTRA_PLAY_INTRO, autoConnect.ps5)
+				// Reopened app: go straight to the running game, without the intro video
+				putExtra(StreamActivity.EXTRA_PLAY_INTRO, false)
+					// If the console still holds the old session, reconnect by itself instead of showing a quit dialog
+					putExtra(StreamActivity.EXTRA_AUTO_RECONNECT, true)
 			})
 			overridePendingTransition(0, 0)
 		}
