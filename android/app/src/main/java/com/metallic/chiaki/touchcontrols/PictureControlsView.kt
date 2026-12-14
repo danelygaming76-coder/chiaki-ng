@@ -32,6 +32,8 @@ import kotlin.math.sqrt
  * two layouts and sends Triangle (enter / exit vehicle in the game) while it is held.
  * Other touches: buttons, left stick (move / steer / walk), L2/R2, and the right stick
  * (drag on the empty part of the screen to look around).
+ *
+ * Every button can be moved, resized and faded in the controls editor (see ControlsLayoutStore).
  */
 class PictureControlsView @JvmOverloads constructor(
 	context: Context,
@@ -50,12 +52,32 @@ class PictureControlsView @JvmOverloads constructor(
 
 	var onChanged: ((Result) -> Unit)? = null
 
+	// The controls editor: touches select, move and resize buttons instead of pressing them
+	var editMode = false
+		set(value)
+		{
+			field = value
+			if(value)
+				menuOpen = true
+			invalidate()
+		}
+
+	// Called with the key of the selected button (null when nothing is selected)
+	var onSelectionChanged: ((String?) -> Unit)? = null
+
+	var selectedKey: String? = null
+		private set
+
+	val isVehicle: Boolean get() = inVehicle
+
 	private enum class Role { BUTTON, L2, R2, MOVE, MENU, STEER }
 
 	// Circle centre and radius, in the picture's own pixel space (both pictures are 1672 x 941).
-	// menu = true: only hit-tested while the arc menu is open.
+	// key: the name used to save this button's placement. menu = true: only hit while the arc is open.
 	// steer: for Role.STEER, the left stick X value while held (-1 = full left, 1 = full right).
+	// movable = false: the button cannot be moved in the editor.
 	private class Spot(
+		val key: String,
 		val cx: Float,
 		val cy: Float,
 		val r: Float,
@@ -65,54 +87,57 @@ class PictureControlsView @JvmOverloads constructor(
 		val hw: Float = r,
 		val hh: Float = r,
 		val menu: Boolean = false,
-		val steer: Float = 0f
+		val steer: Float = 0f,
+		val movable: Boolean = true
 	)
+
+	private class Pt(val x: Float, val y: Float)
 
 	private val onFootSpots = listOf(
-		Spot(80.8f, 80.9f, 47.0f, Role.MENU),  // MENU (three dots): opens / closes the arc
-		Spot(1589.9f, 79.7f, 46.0f, Role.BUTTON, ControllerState.BUTTON_OPTIONS),  // PAUSE
-		Spot(1339.8f, 438.1f, 57.2f, Role.L2),  // AIM
-		Spot(1190.6f, 546.4f, 47.3f, Role.BUTTON, ControllerState.BUTTON_R1),  // GUN
-		Spot(1525.2f, 563.9f, 84.6f, Role.R2),  // FIRE
-		Spot(1293.8f, 674.6f, 47.3f, Role.BUTTON, ControllerState.BUTTON_PYRAMID, toggle = true),  // HAND/SWITCH
-		Spot(1446.8f, 714.5f, 51.0f, Role.BUTTON, ControllerState.BUTTON_BOX),  // FIST
-		Spot(1322.4f, 820.3f, 51.0f, Role.BUTTON, ControllerState.BUTTON_L3),  // SPRINT
-		Spot(1578.7f, 847.6f, 57.2f, Role.BUTTON, ControllerState.BUTTON_CROSS),  // JUMP
-		Spot(435.4f, 656.0f, 49.8f, Role.BUTTON, ControllerState.BUTTON_MOON),  // CROUCH
-		Spot(439.1f, 789.1f, 57.2f, Role.BUTTON, ControllerState.BUTTON_L1),  // L1
-		Spot(1023.9f, 875.0f, 36.1f, Role.BUTTON, ControllerState.BUTTON_R3),  // R3
-		Spot(217.7f, 756.8f, 136.8f, Role.MOVE, hw = 136.8f, hh = 136.9f),  // PAD
+		Spot("menu", 80.8f, 80.9f, 47.0f, Role.MENU),  // three dots: opens / closes the arc
+		Spot("pause", 1589.9f, 79.7f, 46.0f, Role.BUTTON, ControllerState.BUTTON_OPTIONS),
+		Spot("aim", 1339.8f, 438.1f, 57.2f, Role.L2),
+		Spot("gun", 1190.6f, 546.4f, 47.3f, Role.BUTTON, ControllerState.BUTTON_R1),
+		Spot("fire", 1525.2f, 563.9f, 84.6f, Role.R2),
+		Spot("switch", 1293.8f, 674.6f, 47.3f, Role.BUTTON, ControllerState.BUTTON_PYRAMID, toggle = true),
+		Spot("fist", 1446.8f, 714.5f, 51.0f, Role.BUTTON, ControllerState.BUTTON_BOX),
+		Spot("sprint", 1322.4f, 820.3f, 51.0f, Role.BUTTON, ControllerState.BUTTON_L3),
+		Spot("jump", 1578.7f, 847.6f, 57.2f, Role.BUTTON, ControllerState.BUTTON_CROSS),
+		Spot("crouch", 435.4f, 656.0f, 49.8f, Role.BUTTON, ControllerState.BUTTON_MOON),
+		Spot("l1", 439.1f, 789.1f, 57.2f, Role.BUTTON, ControllerState.BUTTON_L1),
+		Spot("r3", 1023.9f, 875.0f, 36.1f, Role.BUTTON, ControllerState.BUTTON_R3),
+		Spot("pad", 217.7f, 756.8f, 136.8f, Role.MOVE, hw = 136.8f, hh = 136.9f, movable = false),
 	)
 
-	// Arc menu arrows on foot (only while the arc is open)
+	// Arc menu arrows on foot (hit only while the arc is open)
 	private val onFootMenuSpots = listOf(
-		Spot(270.5f, 73.0f, 37.0f, Role.BUTTON, ControllerState.BUTTON_DPAD_UP, menu = true),
-		Spot(237.0f, 168.5f, 36.0f, Role.BUTTON, ControllerState.BUTTON_DPAD_RIGHT, menu = true),
-		Spot(166.0f, 238.0f, 36.0f, Role.BUTTON, ControllerState.BUTTON_DPAD_DOWN, menu = true),
-		Spot(71.0f, 270.5f, 36.0f, Role.BUTTON, ControllerState.BUTTON_DPAD_LEFT, menu = true)
+		Spot("menu", 270.5f, 73.0f, 37.0f, Role.BUTTON, ControllerState.BUTTON_DPAD_UP, menu = true),
+		Spot("menu", 237.0f, 168.5f, 36.0f, Role.BUTTON, ControllerState.BUTTON_DPAD_RIGHT, menu = true),
+		Spot("menu", 166.0f, 238.0f, 36.0f, Role.BUTTON, ControllerState.BUTTON_DPAD_DOWN, menu = true),
+		Spot("menu", 71.0f, 270.5f, 36.0f, Role.BUTTON, ControllerState.BUTTON_DPAD_LEFT, menu = true)
 	)
 
 	private val vehicleSpots = listOf(
-		Spot(90.5f, 91.7f, 54.0f, Role.MENU),  // MENU (three dots): opens / closes the arc
-		Spot(1413.2f, 88.4f, 46.0f, Role.BUTTON, ControllerState.BUTTON_R3),  // CAMERA
-		Spot(1566.3f, 88.4f, 48.5f, Role.BUTTON, ControllerState.BUTTON_OPTIONS),  // PAUSE
-		Spot(1566.3f, 525.3f, 51.0f, Role.BUTTON, ControllerState.BUTTON_PYRAMID, toggle = true),  // EXIT/SWITCH
-		Spot(68.4f, 603.7f, 52.2f, Role.BUTTON, ControllerState.BUTTON_L3),  // HORN
-		Spot(108.2f, 787.9f, 82.1f, Role.STEER, steer = -1f),  // STEER-L (steers left)
-		Spot(338.4f, 787.9f, 82.1f, Role.STEER, steer = 1f),  // STEER-R (steers right)
-		Spot(1175.6f, 669.7f, 48.5f, Role.BUTTON, ControllerState.BUTTON_L1),  // L1
-		Spot(1327.4f, 669.7f, 48.5f, Role.BUTTON, ControllerState.BUTTON_R1),  // R1
-		Spot(1074.9f, 825.2f, 62.2f, Role.BUTTON, ControllerState.BUTTON_BOX),  // SIREN
-		Spot(1321.2f, 822.8f, 74.6f, Role.L2, hw = 93.3f, hh = 77.2f),  // BRAKE
-		Spot(1560.0f, 785.4f, 99.5f, Role.R2, hw = 99.5f, hh = 130.7f),  // GAS
+		Spot("menu", 90.5f, 91.7f, 54.0f, Role.MENU),  // three dots: opens / closes the arc
+		Spot("camera", 1413.2f, 88.4f, 46.0f, Role.BUTTON, ControllerState.BUTTON_R3),
+		Spot("pause", 1566.3f, 88.4f, 48.5f, Role.BUTTON, ControllerState.BUTTON_OPTIONS),
+		Spot("switch", 1566.3f, 525.3f, 51.0f, Role.BUTTON, ControllerState.BUTTON_PYRAMID, toggle = true),
+		Spot("horn", 68.4f, 603.7f, 52.2f, Role.BUTTON, ControllerState.BUTTON_L3),
+		Spot("steer_left", 108.2f, 787.9f, 82.1f, Role.STEER, steer = -1f),
+		Spot("steer_right", 338.4f, 787.9f, 82.1f, Role.STEER, steer = 1f),
+		Spot("l1", 1175.6f, 669.7f, 48.5f, Role.BUTTON, ControllerState.BUTTON_L1),
+		Spot("r1", 1327.4f, 669.7f, 48.5f, Role.BUTTON, ControllerState.BUTTON_R1),
+		Spot("siren", 1074.9f, 825.2f, 62.2f, Role.BUTTON, ControllerState.BUTTON_BOX),
+		Spot("brake", 1321.2f, 822.8f, 74.6f, Role.L2, hw = 93.3f, hh = 77.2f),
+		Spot("gas", 1560.0f, 785.4f, 99.5f, Role.R2, hw = 99.5f, hh = 130.7f),
 	)
 
-	// Arc menu arrows in the vehicle (only while the arc is open)
+	// Arc menu arrows in the vehicle (hit only while the arc is open)
 	private val vehicleMenuSpots = listOf(
-		Spot(340.0f, 88.0f, 48.0f, Role.BUTTON, ControllerState.BUTTON_DPAD_UP, menu = true),
-		Spot(306.5f, 212.0f, 49.0f, Role.BUTTON, ControllerState.BUTTON_DPAD_RIGHT, menu = true),
-		Spot(214.0f, 305.0f, 48.0f, Role.BUTTON, ControllerState.BUTTON_DPAD_LEFT, menu = true),
-		Spot(97.0f, 351.0f, 50.0f, Role.BUTTON, ControllerState.BUTTON_DPAD_DOWN, menu = true)
+		Spot("menu", 340.0f, 88.0f, 48.0f, Role.BUTTON, ControllerState.BUTTON_DPAD_UP, menu = true),
+		Spot("menu", 306.5f, 212.0f, 49.0f, Role.BUTTON, ControllerState.BUTTON_DPAD_RIGHT, menu = true),
+		Spot("menu", 214.0f, 305.0f, 48.0f, Role.BUTTON, ControllerState.BUTTON_DPAD_LEFT, menu = true),
+		Spot("menu", 97.0f, 351.0f, 50.0f, Role.BUTTON, ControllerState.BUTTON_DPAD_DOWN, menu = true)
 	)
 
 	private var inVehicle = false
@@ -128,6 +153,15 @@ class PictureControlsView @JvmOverloads constructor(
 	private var lastResult: Result? = null
 	private var stickX = 0f
 	private var stickY = 0f
+
+	// Editor drag state
+	private var editDragging = false
+	private var editLastX = 0f
+	private var editLastY = 0f
+
+	// Placements read from the store, cached per picture and key ("onfoot.pause", "vehicle.gas", ...)
+	private val store = ControlsLayoutStore(context)
+	private val placements = HashMap<String, ButtonPlacement>()
 
 	private fun decode(id: Int): Bitmap =
 		BitmapFactory.decodeResource(resources, id, BitmapFactory.Options().apply { inScaled = false })
@@ -146,10 +180,40 @@ class PictureControlsView @JvmOverloads constructor(
 	// Glow behind a pressed button (its shader is set for each button) and a light highlight over it
 	private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 	private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(90, 255, 255, 255) }
+	// Draws the pictures with the opacity chosen in the editor
+	private val spotPaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
 	init
 	{
 		setWillNotDraw(false)
+	}
+
+	private fun layoutName(): String = if(inVehicle) ControlsLayoutStore.VEHICLE else ControlsLayoutStore.ON_FOOT
+
+	private fun placementOf(key: String): ButtonPlacement
+	{
+		val cacheKey = layoutName() + "." + key
+		return placements.getOrPut(cacheKey) { store.get(layoutName(), key) }
+	}
+
+	private fun alphaOf(placement: ButtonPlacement): Int = (placement.opacity * 255f).toInt().coerceIn(0, 255)
+
+	// The three dots and the arc move and resize together, around the three dots
+	private fun menuPivot(): Pt
+	{
+		val toggle = spots.first { it.role == Role.MENU }
+		return Pt(toggle.cx, toggle.cy)
+	}
+
+	// Where a button's centre is drawn now, in picture pixels
+	private fun centreOf(spot: Spot): Pt
+	{
+		val placement = placementOf(spot.key)
+		val pivot = if(spot.menu || spot.role == Role.MENU) menuPivot() else Pt(spot.cx, spot.cy)
+		return Pt(
+			pivot.x + placement.dx + placement.scale * (spot.cx - pivot.x),
+			pivot.y + placement.dy + placement.scale * (spot.cy - pivot.y)
+		)
 	}
 
 	override fun onDraw(canvas: Canvas)
@@ -163,12 +227,14 @@ class PictureControlsView @JvmOverloads constructor(
 		val sy = bmp.height / REF_H
 		for(spot in spots)
 		{
-			val cx = spot.cx / REF_W * width
-			val cy = spot.cy / REF_H * height
+			val placement = placementOf(spot.key)
+			val centre = centreOf(spot)
+			val cx = centre.x / REF_W * width
+			val cy = centre.y / REF_H * height
 			val hw = spot.hw * DRAW_SCALE
 			val hh = spot.hh * DRAW_SCALE
-			val dw = hw / REF_H * height
-			val dh = hh / REF_H * height
+			val dw = hw * placement.scale / REF_H * height
+			val dh = hh * placement.scale / REF_H * height
 			srcRect.set(
 				((spot.cx - hw) * sx).toInt(),
 				((spot.cy - hh) * sy).toInt(),
@@ -176,53 +242,66 @@ class PictureControlsView @JvmOverloads constructor(
 				((spot.cy + hh) * sy).toInt()
 			)
 			dstRect.set(cx - dw, cy - dh, cx + dw, cy + dh)
-			canvas.drawBitmap(bmp, srcRect, dstRect, null)
+			spotPaint.alpha = alphaOf(placement)
+			canvas.drawBitmap(bmp, srcRect, dstRect, spotPaint)
 		}
 
 		// The arc menu (four arrows) is drawn only while it is open
 		if(menuOpen)
 		{
+			val pivot = menuPivot()
+			val placement = placementOf("menu")
+			val left = pivot.x + placement.dx + placement.scale * (0f - pivot.x)
+			val top = pivot.y + placement.dy + placement.scale * (0f - pivot.y)
+			val size = MENU_SIZE * placement.scale
 			dstRect.set(
-				0f,
-				0f,
-				MENU_SIZE / REF_W * width,
-				MENU_SIZE / REF_H * height
+				left / REF_W * width,
+				top / REF_H * height,
+				(left + size) / REF_W * width,
+				(top + size) / REF_H * height
 			)
-			canvas.drawBitmap(menuPicture, null, dstRect, null)
+			spotPaint.alpha = alphaOf(placement)
+			canvas.drawBitmap(menuPicture, null, dstRect, spotPaint)
 			drawGlows(canvas, menuPart = true)
 		}
 
-		// The walking figure follows the left stick (drawn on top of the pad)
-		val wcx = (WALK_CX + stickX * WALK_TRAVEL) / REF_W * width
-		val wcy = (WALK_CY + stickY * WALK_TRAVEL) / REF_H * height
-		val wdw = walkerBitmap.width / 2f / REF_H * height
-		val wdh = walkerBitmap.height / 2f / REF_H * height
-		srcRect.set(0, 0, walkerBitmap.width, walkerBitmap.height)
-		dstRect.set(wcx - wdw, wcy - wdh, wcx + wdw, wcy + wdh)
-		canvas.drawBitmap(walkerBitmap, srcRect, dstRect, null)
+		// The walking figure follows the left stick (drawn on top of the pad). Only on foot.
+		if(!inVehicle)
+		{
+			val wcx = (WALK_CX + stickX * WALK_TRAVEL) / REF_W * width
+			val wcy = (WALK_CY + stickY * WALK_TRAVEL) / REF_H * height
+			val wdw = walkerBitmap.width / 2f / REF_H * height
+			val wdh = walkerBitmap.height / 2f / REF_H * height
+			srcRect.set(0, 0, walkerBitmap.width, walkerBitmap.height)
+			dstRect.set(wcx - wdw, wcy - wdh, wcx + wdw, wcy + wdh)
+			canvas.drawBitmap(walkerBitmap, srcRect, dstRect, null)
+		}
 
 		// Light highlight over the pressed button
 		for(spot in pressed)
 		{
 			if(spot.role == Role.MOVE)
 				continue
-			val cx = spot.cx / REF_W * width
-			val cy = spot.cy / REF_H * height
-			val r = spot.r / REF_H * height * DRAW_SCALE
+			val centre = centreOf(spot)
+			val cx = centre.x / REF_W * width
+			val cy = centre.y / REF_H * height
+			val r = spot.r / REF_H * height * DRAW_SCALE * placementOf(spot.key).scale
 			canvas.drawCircle(cx, cy, r * 0.92f, highlightPaint)
 		}
 	}
 
-	// Draws the glow behind the pressed buttons: menu-part ones (the arc arrows) or the others
+	// Draws the glow behind the pressed buttons: the arc arrows (menuPart) or the others
 	private fun drawGlows(canvas: Canvas, menuPart: Boolean)
 	{
 		for(spot in pressed)
 		{
 			if(spot.role == Role.MOVE || spot.menu != menuPart)
 				continue
-			val cx = spot.cx / REF_W * width
-			val cy = spot.cy / REF_H * height
-			val glowR = max(spot.hw, spot.hh) / REF_H * height * DRAW_SCALE * GLOW_SCALE
+			val centre = centreOf(spot)
+			val cx = centre.x / REF_W * width
+			val cy = centre.y / REF_H * height
+			val scale = placementOf(spot.key).scale
+			val glowR = max(spot.hw, spot.hh) / REF_H * height * DRAW_SCALE * GLOW_SCALE * scale
 			glowPaint.shader = RadialGradient(
 				cx, cy, glowR,
 				intArrayOf(GLOW_CENTER, GLOW_MIDDLE, Color.TRANSPARENT),
@@ -235,6 +314,9 @@ class PictureControlsView @JvmOverloads constructor(
 
 	override fun onTouchEvent(event: MotionEvent): Boolean
 	{
+		if(editMode)
+			return onEditTouch(event)
+
 		// Forget every touch that is no longer on the screen, so a missed "finger up"
 		// can never leave a button (steer, gas, horn...) stuck as pressed
 		val onScreen = HashSet<Int>()
@@ -285,6 +367,49 @@ class PictureControlsView @JvmOverloads constructor(
 		return true
 	}
 
+	// Editor: a touch selects the button under it and dragging moves it (nothing is sent to the game)
+	private fun onEditTouch(event: MotionEvent): Boolean
+	{
+		when(event.actionMasked)
+		{
+			MotionEvent.ACTION_DOWN ->
+			{
+				val spot = hitTest(event.x, event.y)
+				selectedKey = if(spot != null && spot.movable) spot.key else null
+				editDragging = selectedKey != null
+				editLastX = event.x
+				editLastY = event.y
+				onSelectionChanged?.invoke(selectedKey)
+				invalidate()
+			}
+			MotionEvent.ACTION_MOVE ->
+			{
+				val key = selectedKey
+				if(editDragging && key != null)
+				{
+					val placement = placementOf(key)
+					val moved = placement.copy(
+						dx = placement.dx + (event.x - editLastX) / width * REF_W,
+						dy = placement.dy + (event.y - editLastY) / height * REF_H
+					)
+					placements[layoutName() + "." + key] = moved
+					editLastX = event.x
+					editLastY = event.y
+					invalidate()
+				}
+			}
+			MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+			{
+				val key = selectedKey
+				if(editDragging && key != null)
+					store.set(layoutName(), key, placementOf(key))
+				editDragging = false
+				invalidate()
+			}
+		}
+		return true
+	}
+
 	// Stop any touch that is on an arc arrow (used when the arc closes or the layout changes)
 	private fun dropMenuTouches()
 	{
@@ -300,9 +425,10 @@ class PictureControlsView @JvmOverloads constructor(
 
 	private fun isInside(spot: Spot, x: Float, y: Float): Boolean
 	{
-		val cx = spot.cx / REF_W * width
-		val cy = spot.cy / REF_H * height
-		val r = spot.r / REF_H * height * HIT_SCALE
+		val centre = centreOf(spot)
+		val cx = centre.x / REF_W * width
+		val cy = centre.y / REF_H * height
+		val r = spot.r / REF_H * height * HIT_SCALE * placementOf(spot.key).scale
 		val dx = x - cx
 		val dy = y - cy
 		return dx * dx + dy * dy <= r * r
@@ -348,8 +474,9 @@ class PictureControlsView @JvmOverloads constructor(
 				Role.STEER -> steer += spot.steer
 				Role.MOVE ->
 				{
-					val cx = spot.cx / REF_W * width
-					val cy = spot.cy / REF_H * height
+					val centre = centreOf(spot)
+					val cx = centre.x / REF_W * width
+					val cy = centre.y / REF_H * height
 					val r = spot.r / REF_H * height
 					val dx = (x - cx) / r
 					val dy = (y - cy) / r
@@ -388,6 +515,48 @@ class PictureControlsView @JvmOverloads constructor(
 	}
 
 	private fun toStick(f: Float): Short = (Short.MAX_VALUE * f).toInt().toShort()
+
+	// ---- Used by the controls editor ----
+
+	fun setVehicle(vehicle: Boolean)
+	{
+		inVehicle = vehicle
+		menuOpen = editMode || menuOpen
+		selectedKey = null
+		onSelectionChanged?.invoke(null)
+		invalidate()
+	}
+
+	fun placementFor(key: String): ButtonPlacement = placementOf(key)
+
+	fun updatePlacement(key: String, placement: ButtonPlacement)
+	{
+		placements[layoutName() + "." + key] = placement
+		store.set(layoutName(), key, placement)
+		invalidate()
+	}
+
+	fun nudgeSelected(dx: Float, dy: Float)
+	{
+		val key = selectedKey ?: return
+		val placement = placementOf(key)
+		updatePlacement(key, placement.copy(dx = placement.dx + dx, dy = placement.dy + dy))
+	}
+
+	fun resetSelected()
+	{
+		val key = selectedKey ?: return
+		store.reset(layoutName(), key)
+		placements.remove(layoutName() + "." + key)
+		invalidate()
+	}
+
+	fun resetEverything()
+	{
+		store.resetAll()
+		placements.clear()
+		invalidate()
+	}
 
 	companion object
 	{
