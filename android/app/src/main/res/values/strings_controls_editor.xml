@@ -11,6 +11,21 @@
     <string name="controls_editor_opacity">Opacity</string>
     <string name="controls_editor_reset_button">Reset button</string>
     <string name="controls_editor_reset_all">Reset all</string>
-    <string name="controls_editor_reset_all_confirm">Put every button back to its original place, size and opacity in both pictures?</string>
+    <string name="controls_editor_reset_all_confirm">Put every button back to its original place, size, opacity and picture in both pictures, set the color back to white, and show hidden buttons again?</string>
     <string name="controls_editor_done">Done</string>
+    <string name="controls_editor_hide_button">Hide button</string>
+    <string name="controls_editor_show_button">Show button</string>
+    <string name="controls_editor_change_picture">Change picture</string>
+    <string name="controls_editor_reset_picture">Reset picture</string>
+    <string name="controls_editor_picture_failed">Could not use this picture</string>
+    <string name="controls_editor_color_button">Color: %s</string>
+    <string name="controls_editor_color_title">Controls color</string>
+    <string name="controls_color_white">White</string>
+    <string name="controls_color_red">Red</string>
+    <string name="controls_color_orange">Orange</string>
+    <string name="controls_color_yellow">Yellow</string>
+    <string name="controls_color_green">Green</string>
+    <string name="controls_color_cyan">Cyan</string>
+    <string name="controls_color_blue">Blue</string>
+    <string name="controls_color_pink">Pink</string>
 </resources>
