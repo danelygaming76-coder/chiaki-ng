@@ -39,6 +39,13 @@ class MainActivity : AppCompatActivity()
 		binding = ActivityMainBinding.inflate(layoutInflater)
 		setContentView(binding.root)
 
+		// Start with a blank screen: the consoles load in the background during these 2 seconds,
+		// so nothing (not even the "No consoles" message) shows before they are ready.
+		binding.rootLayout.alpha = 0f
+		binding.rootLayout.postDelayed({
+			binding.rootLayout.animate().alpha(1f).setDuration(200).start()
+		}, 2000L)
+
 		title = ""
 		setSupportActionBar(binding.toolbar)
 
