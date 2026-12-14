@@ -4,14 +4,17 @@ package com.metallic.chiaki.main
 
 import android.app.ActivityOptions
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
+import android.widget.ImageView
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.metallic.chiaki.R
@@ -39,11 +42,22 @@ class MainActivity : AppCompatActivity()
 		binding = ActivityMainBinding.inflate(layoutInflater)
 		setContentView(binding.root)
 
-		// Start with a blank screen: the consoles load in the background during these 2 seconds,
-		// so nothing (not even the "No consoles" message) shows before they are ready.
+		// For the first 2 seconds the logo shows on black: the consoles load in the background during
+		// this time, so nothing (not even the "No consoles" message) shows before they are ready.
 		binding.rootLayout.alpha = 0f
 		binding.rootLayout.postDelayed({
 			binding.rootLayout.animate().alpha(1f).setDuration(200).start()
+		}, 2000L)
+		val splash = ImageView(this).apply {
+			setBackgroundColor(Color.BLACK)
+			setImageResource(R.drawable.splash_logo)
+			scaleType = ImageView.ScaleType.FIT_CENTER
+		}
+		addContentView(splash, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+		splash.postDelayed({
+			splash.animate().alpha(0f).setDuration(200).withEndAction {
+				(splash.parent as? ViewGroup)?.removeView(splash)
+			}.start()
 		}, 2000L)
 
 		title = ""
