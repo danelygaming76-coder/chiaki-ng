@@ -8,13 +8,16 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import com.metallic.chiaki.R
 import com.metallic.chiaki.lib.ControllerState
+import kotlin.math.max
 import kotlin.math.sqrt
 
 /**
@@ -84,10 +87,10 @@ class PictureControlsView @JvmOverloads constructor(
 		Spot(1566.3f, 263.9f, 51.0f, Role.BUTTON),  // tow-none
 		Spot(1566.3f, 397.1f, 51.0f, Role.BUTTON),  // lights-none
 		Spot(1566.3f, 525.3f, 51.0f, Role.BUTTON, ControllerState.BUTTON_PYRAMID, toggle = true),  // EXIT/SWITCH
-		Spot(68.4f, 603.7f, 52.2f, Role.BUTTON, ControllerState.BUTTON_L3),  // HORN
-		Spot(253.8f, 603.7f, 48.5f, Role.BUTTON),  // indicator-none
-		Spot(108.2f, 787.9f, 82.1f, Role.BUTTON, ControllerState.BUTTON_DPAD_LEFT),  // STEER-L
-		Spot(338.4f, 787.9f, 82.1f, Role.BUTTON, ControllerState.BUTTON_DPAD_RIGHT),  // STEER-R
+		Spot(68.4f, 563.7f, 52.2f, Role.BUTTON, ControllerState.BUTTON_L3),  // HORN
+		Spot(253.8f, 563.7f, 48.5f, Role.BUTTON),  // indicator-none
+		Spot(108.2f, 747.9f, 82.1f, Role.BUTTON, ControllerState.BUTTON_DPAD_LEFT),  // STEER-L
+		Spot(338.4f, 747.9f, 82.1f, Role.BUTTON, ControllerState.BUTTON_DPAD_RIGHT),  // STEER-R
 		Spot(762.6f, 871.3f, 49.8f, Role.BUTTON),  // car-none
 		Spot(911.9f, 871.3f, 42.3f, Role.BUTTON),  // gear-none
 		Spot(1175.6f, 669.7f, 48.5f, Role.BUTTON, ControllerState.BUTTON_L1),  // L1
@@ -116,7 +119,9 @@ class PictureControlsView @JvmOverloads constructor(
 
 	private val srcRect = Rect()
 	private val dstRect = RectF()
-	private val pressedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(90, 255, 255, 255) }
+	// Glow behind a pressed button (its shader is set for each button) and a light highlight over it
+	private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+	private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(45, 255, 255, 255) }
 
 	init
 	{
@@ -126,6 +131,23 @@ class PictureControlsView @JvmOverloads constructor(
 	override fun onDraw(canvas: Canvas)
 	{
 		super.onDraw(canvas)
+		// Soft glow behind each pressed button (it shows around the transparent parts of the picture)
+		for(spot in pressed)
+		{
+			if(spot.role == Role.MOVE)
+				continue
+			val cx = spot.cx / REF_W * width
+			val cy = spot.cy / REF_H * height
+			val glowR = max(spot.hw, spot.hh) / REF_H * height * DRAW_SCALE * GLOW_SCALE
+			glowPaint.shader = RadialGradient(
+				cx, cy, glowR,
+				intArrayOf(GLOW_CENTER, GLOW_MIDDLE, Color.TRANSPARENT),
+				floatArrayOf(0f, 0.55f, 1f),
+				Shader.TileMode.CLAMP
+			)
+			canvas.drawCircle(cx, cy, glowR, glowPaint)
+		}
+
 		val bmp = picture
 		val sx = bmp.width / REF_W
 		val sy = bmp.height / REF_H
@@ -146,12 +168,15 @@ class PictureControlsView @JvmOverloads constructor(
 			dstRect.set(cx - dw, cy - dh, cx + dw, cy + dh)
 			canvas.drawBitmap(bmp, srcRect, dstRect, null)
 		}
+		// Light highlight over the pressed button
 		for(spot in pressed)
 		{
+			if(spot.role == Role.MOVE)
+				continue
 			val cx = spot.cx / REF_W * width
 			val cy = spot.cy / REF_H * height
 			val r = spot.r / REF_H * height * DRAW_SCALE
-			canvas.drawCircle(cx, cy, r * 0.92f, pressedPaint)
+			canvas.drawCircle(cx, cy, r * 0.92f, highlightPaint)
 		}
 	}
 
@@ -280,5 +305,8 @@ class PictureControlsView @JvmOverloads constructor(
 		private const val HIT_SCALE = 1.1f
 		private const val LOOK_START_X = 0.2f
 		private const val LOOK_RANGE = 0.12f
+		private const val GLOW_SCALE = 1.3f
+		private val GLOW_CENTER = Color.argb(170, 255, 255, 255)
+		private val GLOW_MIDDLE = Color.argb(70, 255, 255, 255)
 	}
 }
