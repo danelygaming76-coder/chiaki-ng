@@ -81,11 +81,6 @@ class PictureControlsView @JvmOverloads constructor(
 		Spot(435.4f, 656.0f, 49.8f, Role.BUTTON, ControllerState.BUTTON_MOON),  // CROUCH
 		Spot(439.1f, 789.1f, 57.2f, Role.BUTTON, ControllerState.BUTTON_L1),  // L1
 		Spot(1023.9f, 875.0f, 36.1f, Role.BUTTON, ControllerState.BUTTON_R3),  // R3
-		Spot(1591.1f, 199.2f, 43.5f, Role.BUTTON),  // phone-none
-		Spot(1591.1f, 316.2f, 43.5f, Role.BUTTON),  // menu-none
-		Spot(767.6f, 875.0f, 46.0f, Role.BUTTON),  // walk-none
-		Spot(900.7f, 875.0f, 39.8f, Role.BUTTON),  // hand2-none
-		Spot(221.4f, 529.0f, 38.6f, Role.BUTTON),  // down-none
 		Spot(217.7f, 756.8f, 136.8f, Role.MOVE, hw = 136.8f, hh = 136.9f),  // PAD
 	)
 
@@ -101,15 +96,10 @@ class PictureControlsView @JvmOverloads constructor(
 		Spot(90.5f, 91.7f, 54.0f, Role.MENU),  // MENU (three dots): opens / closes the arc
 		Spot(1413.2f, 88.4f, 46.0f, Role.BUTTON, ControllerState.BUTTON_R3),  // CAMERA
 		Spot(1566.3f, 88.4f, 48.5f, Role.BUTTON, ControllerState.BUTTON_OPTIONS),  // PAUSE
-		Spot(1566.3f, 263.9f, 51.0f, Role.BUTTON),  // tow-none
-		Spot(1566.3f, 397.1f, 51.0f, Role.BUTTON),  // lights-none
 		Spot(1566.3f, 525.3f, 51.0f, Role.BUTTON, ControllerState.BUTTON_PYRAMID, toggle = true),  // EXIT/SWITCH
 		Spot(68.4f, 603.7f, 52.2f, Role.BUTTON, ControllerState.BUTTON_L3),  // HORN
-		Spot(253.8f, 603.7f, 48.5f, Role.BUTTON),  // indicator-none
 		Spot(108.2f, 787.9f, 82.1f, Role.STEER, steer = -1f),  // STEER-L (steers left)
 		Spot(338.4f, 787.9f, 82.1f, Role.STEER, steer = 1f),  // STEER-R (steers right)
-		Spot(762.6f, 871.3f, 49.8f, Role.BUTTON),  // car-none
-		Spot(911.9f, 871.3f, 42.3f, Role.BUTTON),  // gear-none
 		Spot(1175.6f, 669.7f, 48.5f, Role.BUTTON, ControllerState.BUTTON_L1),  // L1
 		Spot(1327.4f, 669.7f, 48.5f, Role.BUTTON, ControllerState.BUTTON_R1),  // R1
 		Spot(1074.9f, 825.2f, 62.2f, Role.BUTTON, ControllerState.BUTTON_BOX),  // SIREN
