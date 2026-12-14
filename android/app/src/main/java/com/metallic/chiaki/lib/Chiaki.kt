@@ -317,6 +317,12 @@ class QuitReason(val value: Int)
 	override fun toString() = ChiakiNative.quitReasonToString(value)
 
 	val isError = ChiakiNative.quitReasonIsError(value)
+
+	companion object
+	{
+		// Same number as CHIAKI_QUIT_REASON_SESSION_REQUEST_RP_IN_USE in lib/include/chiaki/session.h
+		const val RP_IN_USE = 4
+	}
 }
 
 sealed class Event
