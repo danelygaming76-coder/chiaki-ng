@@ -33,6 +33,7 @@ import com.metallic.chiaki.common.ext.viewModelFactory
 import com.metallic.chiaki.databinding.ActivityStreamBinding
 import com.metallic.chiaki.lib.ConnectInfo
 import com.metallic.chiaki.lib.ConnectVideoProfile
+import com.metallic.chiaki.lib.QuitReason
 import com.metallic.chiaki.lib.setStreamAudioMuted
 import com.metallic.chiaki.session.*
 import com.metallic.chiaki.touchcontrols.DefaultTouchControlsFragment
@@ -54,7 +55,12 @@ class StreamActivity : AppCompatActivity()
 	{
 		const val EXTRA_CONNECT_INFO = "connect_info"
 		const val EXTRA_PLAY_INTRO = "play_intro"
+		// Set when the app was reopened: a "Remote Play already in use" quit is retried quietly, not shown
+		const val EXTRA_AUTO_RECONNECT = "auto_reconnect"
 		private const val HIDE_UI_TIMEOUT_MS = 2000L
+		// Retry every few seconds, up to about a minute, while the console still holds the old session
+		private const val AUTO_RECONNECT_DELAY_MS = 3000L
+		private const val AUTO_RECONNECT_MAX_TRIES = 20
 	}
 
 	private lateinit var viewModel: StreamViewModel
@@ -69,6 +75,8 @@ class StreamActivity : AppCompatActivity()
 	private var introMuted = false
 	private var introWaitingForStream = false
 	private var streamConnected = false
+	private var autoReconnect = false
+	private var autoReconnectTries = 0
 
 	override fun onCreate(savedInstanceState: Bundle?)
 	{
@@ -136,6 +144,7 @@ class StreamActivity : AppCompatActivity()
 		//viewModel.session.attachToTextureView(textureView)
 		viewModel.session.attachToSurfaceView(binding.surfaceView)
 		viewModel.session.state.observe(this, Observer { this.stateChanged(it) })
+		autoReconnect = intent.getBooleanExtra(EXTRA_AUTO_RECONNECT, false)
 		if(intent.getBooleanExtra(EXTRA_PLAY_INTRO, false))
 			startIntro()
 		adjustStreamViewAspect()
@@ -193,6 +202,7 @@ class StreamActivity : AppCompatActivity()
 		super.onDestroy()
 		controlsJobs.forEach { it.cancel() }
 		controlsJobs.clear()
+		uiVisibilityHandler.removeCallbacksAndMessages(null)
 		introPlayer?.release()
 		introPlayer = null
 		if(introMuted)
@@ -344,6 +354,7 @@ class StreamActivity : AppCompatActivity()
 		if(state == StreamStateConnected)
 		{
 			streamConnected = true
+			autoReconnectTries = 0
 			// The intro already ended and was waiting for the game: show the game now
 			if(introWaitingForStream)
 				finishIntro()
@@ -356,7 +367,14 @@ class StreamActivity : AppCompatActivity()
 		{
 			is StreamStateQuit ->
 			{
-				if(dialogContents != StreamQuitDialog)
+				if(autoReconnect && state.reason.value == QuitReason.RP_IN_USE && autoReconnectTries < AUTO_RECONNECT_MAX_TRIES)
+					{
+						// Reopened app: the console still holds the old session. Try again quietly, no quit dialog.
+						autoReconnectTries++
+						uiVisibilityHandler.postDelayed({ if(!isDestroyed) reconnect() }, AUTO_RECONNECT_DELAY_MS)
+						return
+					}
+					if(dialogContents != StreamQuitDialog)
 				{
 					if(state.reason.isError)
 					{
