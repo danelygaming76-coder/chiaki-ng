@@ -50,10 +50,11 @@ class PictureControlsView @JvmOverloads constructor(
 
 	var onChanged: ((Result) -> Unit)? = null
 
-	private enum class Role { BUTTON, L2, R2, MOVE, MENU }
+	private enum class Role { BUTTON, L2, R2, MOVE, MENU, STEER }
 
 	// Circle centre and radius, in the picture's own pixel space (both pictures are 1672 x 941).
 	// menu = true: only hit-tested while the arc menu is open.
+	// steer: for Role.STEER, the left stick X value while held (-1 = full left, 1 = full right).
 	private class Spot(
 		val cx: Float,
 		val cy: Float,
@@ -63,7 +64,8 @@ class PictureControlsView @JvmOverloads constructor(
 		val toggle: Boolean = false,
 		val hw: Float = r,
 		val hh: Float = r,
-		val menu: Boolean = false
+		val menu: Boolean = false,
+		val steer: Float = 0f
 	)
 
 	private val onFootSpots = listOf(
@@ -104,8 +106,8 @@ class PictureControlsView @JvmOverloads constructor(
 		Spot(1566.3f, 525.3f, 51.0f, Role.BUTTON, ControllerState.BUTTON_PYRAMID, toggle = true),  // EXIT/SWITCH
 		Spot(68.4f, 603.7f, 52.2f, Role.BUTTON, ControllerState.BUTTON_L3),  // HORN
 		Spot(253.8f, 603.7f, 48.5f, Role.BUTTON),  // indicator-none
-		Spot(108.2f, 787.9f, 82.1f, Role.BUTTON, ControllerState.BUTTON_DPAD_LEFT),  // STEER-L
-		Spot(338.4f, 787.9f, 82.1f, Role.BUTTON, ControllerState.BUTTON_DPAD_RIGHT),  // STEER-R
+		Spot(108.2f, 787.9f, 82.1f, Role.STEER, steer = -1f),  // STEER-L (steers left)
+		Spot(338.4f, 787.9f, 82.1f, Role.STEER, steer = 1f),  // STEER-R (steers right)
 		Spot(762.6f, 871.3f, 49.8f, Role.BUTTON),  // car-none
 		Spot(911.9f, 871.3f, 42.3f, Role.BUTTON),  // gear-none
 		Spot(1175.6f, 669.7f, 48.5f, Role.BUTTON, ControllerState.BUTTON_L1),  // L1
@@ -325,6 +327,7 @@ class PictureControlsView @JvmOverloads constructor(
 		var leftY = 0f
 		var rightX = 0f
 		var rightY = 0f
+		var steer = 0f
 		val nowPressed = HashSet<Spot>()
 
 		for((id, held) in pointers)
@@ -352,6 +355,7 @@ class PictureControlsView @JvmOverloads constructor(
 				Role.L2 -> l2 = true
 				Role.R2 -> r2 = true
 				Role.MENU -> {}
+				Role.STEER -> steer += spot.steer
 				Role.MOVE ->
 				{
 					val cx = spot.cx / REF_W * width
@@ -366,6 +370,10 @@ class PictureControlsView @JvmOverloads constructor(
 				}
 			}
 		}
+
+		// Steering buttons drive the left stick X, the same as the stick does in the game
+		if(steer != 0f)
+			leftX = steer.coerceIn(-1f, 1f)
 
 		stickX = leftX
 		stickY = leftY
