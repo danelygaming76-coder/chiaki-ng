@@ -8,6 +8,8 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
@@ -182,10 +184,16 @@ class PictureControlsView @JvmOverloads constructor(
 	private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(90, 255, 255, 255) }
 	// Draws the pictures with the opacity chosen in the editor
 	private val spotPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+	// Draws the pictures the user chose from the gallery: they keep their own colours (no tint)
+	private val customPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+	// Decoded gallery pictures, by "layout.key"
+	private val customBitmaps = HashMap<String, Bitmap>()
 
 	init
 	{
 		setWillNotDraw(false)
+		// The colour chosen in the controls editor
+		applyTint(store.getTint())
 	}
 
 	private fun layoutName(): String = if(inVehicle) ControlsLayoutStore.VEHICLE else ControlsLayoutStore.ON_FOOT
@@ -216,6 +224,36 @@ class PictureControlsView @JvmOverloads constructor(
 		)
 	}
 
+	// The gallery picture of a button, or null when the button still has its original picture
+	private fun customBitmapOf(key: String): Bitmap?
+	{
+		val cacheKey = layoutName() + "." + key
+		customBitmaps[cacheKey]?.let { return it }
+		val path = store.getImagePath(layoutName(), key) ?: return null
+		val bitmap = decodeSampled(path)
+		if(bitmap == null)
+		{
+			// The file is gone or is not a picture any more: go back to the original picture
+			store.removeImage(layoutName(), key)
+			return null
+		}
+		customBitmaps[cacheKey] = bitmap
+		return bitmap
+	}
+
+	// Decodes a gallery picture, scaled down so that its longest side is at most CUSTOM_MAX_SIDE pixels
+	private fun decodeSampled(path: String): Bitmap?
+	{
+		val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+		BitmapFactory.decodeFile(path, bounds)
+		if(bounds.outWidth <= 0 || bounds.outHeight <= 0)
+			return null
+		var sample = 1
+		while(max(bounds.outWidth, bounds.outHeight) / sample > CUSTOM_MAX_SIDE)
+			sample *= 2
+		return BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+	}
+
 	override fun onDraw(canvas: Canvas)
 	{
 		super.onDraw(canvas)
@@ -242,7 +280,21 @@ class PictureControlsView @JvmOverloads constructor(
 				((spot.cy + hh) * sy).toInt()
 			)
 			dstRect.set(cx - dw, cy - dh, cx + dw, cy + dh)
-			spotPaint.alpha = alphaOf(placement)
+			val hidden = isHidden(spot.key)
+			// A hidden button is not drawn while playing; in the editor it stays visible but faint, to pick it again
+			if(hidden && !editMode)
+				continue
+			val alpha = if(hidden) HIDDEN_EDIT_ALPHA else alphaOf(placement)
+			val custom = customBitmapOf(spot.key)
+			if(custom != null)
+			{
+				// The gallery picture takes the place of the original one, at the same spot and size.
+				// Touch areas and what the button sends to the game stay exactly the same.
+				customPaint.alpha = alpha
+				canvas.drawBitmap(custom, null, dstRect, customPaint)
+				continue
+			}
+			spotPaint.alpha = alpha
 			canvas.drawBitmap(bmp, srcRect, dstRect, spotPaint)
 		}
 
@@ -421,7 +473,7 @@ class PictureControlsView @JvmOverloads constructor(
 
 	private fun hitTest(x: Float, y: Float): Spot? =
 		(if(menuOpen) menuSpots.firstOrNull { isInside(it, x, y) } else null)
-			?: spots.firstOrNull { isInside(it, x, y) }
+			?: spots.firstOrNull { isInside(it, x, y) && (editMode || !isHidden(it.key)) }
 
 	private fun isInside(spot: Spot, x: Float, y: Float): Boolean
 	{
@@ -547,6 +599,7 @@ class PictureControlsView @JvmOverloads constructor(
 	{
 		val key = selectedKey ?: return
 		store.reset(layoutName(), key)
+		store.setHidden(layoutName(), key, false)
 		placements.remove(layoutName() + "." + key)
 		invalidate()
 	}
@@ -555,7 +608,55 @@ class PictureControlsView @JvmOverloads constructor(
 	{
 		store.resetAll()
 		placements.clear()
+		customBitmaps.clear()
+		applyTint(Color.WHITE)
 		invalidate()
+	}
+
+	// The colour the controls are drawn in
+	fun currentTint(): Int = store.getTint()
+
+	fun setTint(color: Int)
+	{
+		store.setTint(color)
+		applyTint(color)
+		invalidate()
+	}
+
+	// Whether the button is hidden (see the drawing and touch code above)
+	fun isHidden(key: String): Boolean = store.isHidden(layoutName(), key)
+
+	fun setHidden(key: String, hidden: Boolean)
+	{
+		store.setHidden(layoutName(), key, hidden)
+		invalidate()
+	}
+
+	// Whether the button has its own gallery picture
+	fun hasCustomImage(key: String): Boolean = store.getImagePath(layoutName(), key) != null
+
+	// Uses a picture (already copied into the app's storage at path) for this button
+	fun setCustomImage(key: String, path: String)
+	{
+		store.setImagePath(layoutName(), key, path)
+		customBitmaps.remove(layoutName() + "." + key)
+		invalidate()
+	}
+
+	// Puts back the original picture of this button
+	fun resetImage(key: String)
+	{
+		store.removeImage(layoutName(), key)
+		customBitmaps.remove(layoutName() + "." + key)
+		invalidate()
+	}
+
+	// Multiplying by white keeps the original colours; any other colour tints the original pictures
+	private fun applyTint(color: Int)
+	{
+		spotPaint.colorFilter =
+			if(color == Color.WHITE) null
+			else PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY)
 	}
 
 	companion object
@@ -567,6 +668,10 @@ class PictureControlsView @JvmOverloads constructor(
 		private const val LOOK_START_X = 0.2f
 		private const val LOOK_RANGE = 0.12f
 		private const val GLOW_SCALE = 1.6f
+		// Longest side (pixels) of a gallery picture kept in memory
+		private const val CUSTOM_MAX_SIDE = 1024
+		// How visible a hidden button is in the editor (0 = invisible, 255 = normal)
+		private const val HIDDEN_EDIT_ALPHA = 80
 		// Size (picture pixels) of the arc menu image, which sits in the top left corner
 		private const val MENU_SIZE = 440f
 		// Rest position of the walking figure and how far it moves at full stick (picture pixels)
